@@ -128,7 +128,7 @@ function finish() {
 
 // While a question is read aloud, each line stays up for about as long as it takes to say it.
 // Then the next line appears by itself, and after the last line the clock starts.
-const readTime = text => Math.max(2500, 1200 + text.length * 70);
+const readTime = text => Math.max(1500, 400 + text.length * 45);
 let autoTry = 0;
 function autoRead(now) {
   if (S.phase !== 'read' || busy || Date.now() < autoTry) return;
