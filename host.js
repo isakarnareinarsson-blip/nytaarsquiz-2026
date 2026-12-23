@@ -30,7 +30,7 @@ const sfx = {
   tick: hot => tone(hot ? 1250 : 900, 0, .05, { type: 'square', vol: hot ? .09 : .04 }),
   lock: () => { tone(440, 0, .09, { type: 'triangle', vol: .2 }); tone(880, .08, .14, { type: 'triangle', vol: .2 }); },
   bell: (at = 0) => [1, 2, 2.76, 4.1].forEach((m, i) => tone(220 * m, at, 2.4 / (i + 1), { vol: .22 / (i + 1) })),
-  drum: () => { const n = 52; for (let i = 0; i < n; i++) noise(i * (REVEAL_DELAY - 1100) / 1000 / n, .09, .1 + .3 * i / n, 420); },
+  drum: () => { const n = 24; for (let i = 0; i < n; i++) noise(i * (REVEAL_DELAY - 1100) / 1000 / n, .09, .1 + .3 * i / n, 420); },
   right: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .09, .4, { type: 'triangle', vol: .2 })),
   nobody: () => [392, 370, 349, 330].forEach((f, i) => tone(f, i * .26, i === 3 ? .8 : .24, { type: 'sawtooth', vol: .09 })),
   fanfare: () => { [[523, 0], [523, .16], [523, .32], [698, .48], [880, .8], [784, 1.12], [880, 1.28], [1047, 1.5]].forEach(([f, t], i) => { tone(f, t, i === 7 ? 1.6 : .28, { type: 'sawtooth', vol: .1 }); tone(f / 2, t, i === 7 ? 1.6 : .28, { type: 'triangle', vol: .16 }); }); },
@@ -126,6 +126,15 @@ function finish() {
     el('p', {}, 'Skål og godt nytår!')));
 }
 
+// While a question is read aloud, each line stays up for about as long as it takes to say it.
+// Then the next line appears by itself, and after the last line the clock starts.
+const readTime = text => Math.max(2500, 1200 + text.length * 70);
+let autoTry = 0;
+function autoRead(now) {
+  if (S.phase !== 'read' || busy || Date.now() < autoTry) return;
+  if (now >= S.phaseAt + readTime(S.q.parts.at(-1))) { autoTry = Date.now() + 2000; next(true); }
+}
+
 let lit = false, lastTick = -1;
 function draw() {
   const sig = [S.game, S.phase, S.idx, S.q?.parts.length, S.code].join();
@@ -149,15 +158,16 @@ function draw() {
   }
 }
 function button() {
-  const all = S.teams.length && S.teams.every(t => t.answered), more = S.q && S.q.parts.length < S.q.nparts, last = S.idx === S.total - 1;
+  const last = S.idx === S.total - 1;
   const [label, tip] = {
     lobby: ['Start quizzen', S.teams.length ? `${S.teams.length} hold er klar` : 'Holdene skal scanne koden først'],
-    read: more ? ['Læs videre', 'Læs teksten højt'] : all ? ['Luk spørgsmålet', 'Alle har svaret'] : ['Start uret', 'Start uret, når du har læst færdig'],
+    read: ['', ''], // nothing to press while reading, it runs by itself (the space bar still skips ahead)
     timer: ['Stop uret', 'Uret stopper selv, når alle har svaret'],
     closed: last ? ['Videre til finalen', 'Alle spørgsmål er stillet'] : ['Næste spørgsmål', 'Svarene er låst'],
     intro: ['Start afsløringen', ''], reveal: last ? ['Kår vinderen', ''] : ['Næste svar', ''], end: ['Spil igen', 'Tak for i år'],
   }[S.phase];
-  nextBtn.textContent = label; hint.textContent = S.phase === 'end' ? tip : tip ? `${tip}. Mellemrum virker også.` : 'Mellemrum virker også.';
+  nextBtn.textContent = label; nextBtn.style.visibility = S.phase === 'read' ? 'hidden' : '';
+  hint.textContent = S.phase === 'read' ? 'Læs højt. Teksten og uret kører af sig selv.' : S.phase === 'end' ? tip : tip ? `${tip}. Mellemrum virker også.` : 'Mellemrum virker også.';
   nextBtn.disabled = busy || (S.phase === 'lobby' && !S.teams.length) || (S.phase === 'reveal' && !lit);
 }
 
@@ -165,6 +175,7 @@ function frame(t) {
   sky(t);
   if (S) {
     const now = serverNow();
+    autoRead(now);
     if (S.phase === 'timer') {
       const left = Math.max(0, S.deadline - now), full = S.q.kind === 'closest' || S.q.kind === 'wager' ? 45000 : 30000, sec = Math.ceil(left / 1000);
       $('hand')?.setAttribute('transform', `rotate(${-180 * Math.min(1, left / full)} 100 100)`);
@@ -183,11 +194,12 @@ async function call(action, version = null) {
   syncClock(st, at);
   if (!S || st.game !== S.game || st.version >= S.version) { S = st; draw(); }
 }
-async function next() {
+async function next(auto = false) {
   audio();
   if (busy || nextBtn.disabled || !S) return;
   if (S.phase === 'end') return newGame();
-  if (S.phase === 'timer' && serverNow() < S.phaseAt + 1500) return; // ignore an accidental double press
+  // ignore an accidental double press, or a press just as something moved on by itself
+  if (auto !== true && serverNow() < S.phaseAt + (S.phase === 'timer' ? 1500 : S.phase === 'read' ? 800 : 0)) return;
   busy = true; button();
   try { await call('next', S.version); } catch (e) { toast(e.server ? e.message : 'Ingen forbindelse. Prøv igen.'); }
   busy = false; button();
@@ -196,7 +208,7 @@ async function newGame() {
   if (S?.teams.length && !confirm('Start et nyt spil? Resultatet forsvinder, og holdene skal scanne koden igen.')) return;
   try { drawn = ''; await call('new'); } catch (e) { toast(e.message); }
 }
-nextBtn.onclick = next; $('new').onclick = newGame;
+nextBtn.onclick = () => next(); $('new').onclick = newGame;
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 const muteLabel = () => { $('mute').textContent = muted ? 'Lyd fra' : 'Lyd til'; };
 $('mute').onclick = () => { muted = !muted; localStorage.setItem('nytaar.mute', muted ? '1' : '0'); audio(); muteLabel(); }; muteLabel();

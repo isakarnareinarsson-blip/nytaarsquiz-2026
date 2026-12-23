@@ -75,7 +75,7 @@ h1, h2, .big { font-family: var(--display); font-weight: 400; line-height: 1.05;
 .scores { display: grid; gap: .5em; border-top: 1px solid var(--line); padding-top: 1em; }
 .score { display: grid; grid-template-columns: 11em 1fr 5em 7em; gap: 1em; align-items: center; font-size: 1.3em; font-weight: 700; }
 .score .track { height: 1.3em; background: var(--night-2); border-radius: .3em; overflow: hidden; }
-.score .fill { height: 100%; background: var(--gold); width: 0; transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+.score .fill { height: 100%; background: var(--gold); width: 0; transition: width .7s cubic-bezier(.2,.8,.2,1); }
 .score .n { font-family: var(--display); text-align: right; font-variant-numeric: tabular-nums; }
 .score .d { font-weight: 700; font-size: .95em; } .d.up { color: var(--good); } .d.down { color: var(--bad); } .d.zero { color: var(--mute); }
 .podium { display: grid; gap: .6em; width: 34em; max-width: 90vw; font-size: 1.6em; }

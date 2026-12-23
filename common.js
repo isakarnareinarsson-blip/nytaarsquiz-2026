@@ -1,7 +1,7 @@
 // Shared by the big screen and the phones.
 const API = 'https://jyyzhvyblfpovyxzsqgi.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_cKLNSIwyWlMJ1t3iAhu4IQ_ixoxQHij'; // public by design, only opens the nytaar_* functions
-const REVEAL_DELAY = 4200; // ms of suspense before the correct answer lights up
+const REVEAL_DELAY = 2000; // ms of suspense before the correct answer lights up
 const LETTERS = ['A', 'B', 'C', 'D'];
 
 async function rpc(fn, args) {
